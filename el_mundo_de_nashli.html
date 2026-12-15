@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>El mundo de Nashli</title>
+<style>
+:root{--ink:#302744;--pink:#f5b9d1;--cream:#fff5e8;--lav:#c9b8f0}
+*{box-sizing:border-box} body{margin:0;background:#211d35;color:var(--cream);font-family:system-ui,sans-serif;display:flex;min-height:100vh;align-items:center;justify-content:center;padding:12px}
+main{width:min(100%,760px)} h1{text-align:center;font-size:clamp(24px,6vw,38px);margin:4px 0;color:#ffd7e8;letter-spacing:1px} .sub{text-align:center;color:#d7c8ed;margin:0 0 12px;font-size:13px}
+.frame{background:#3a3153;padding:9px;border:3px solid #f4c5db;border-radius:14px;box-shadow:0 8px 0 #171426}
+canvas{display:block;width:100%;height:auto;aspect-ratio:4/3;background:#8f83bd;border-radius:6px;image-rendering:pixelated;touch-action:none}
+.hud{display:flex;justify-content:space-between;gap:8px;padding:9px 2px 2px;font-size:13px;color:#ffe5f0}
+.panel{background:#fff4e9;color:#342944;border-radius:12px;padding:12px;margin-top:10px;min-height:76px;box-shadow:0 4px 0 #171426}
+#message{font-size:14px;line-height:1.45;min-height:38px}.controls{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:10px}
+.pad{display:grid;grid-template-columns:42px 42px 42px;grid-template-rows:38px 38px 38px;gap:4px}
+button{border:0;border-radius:9px;background:#f4c5db;color:#392b4b;font-weight:800;font-size:17px;box-shadow:0 3px 0 #a86f94;touch-action:none}
+button:active{transform:translateY(2px);box-shadow:0 1px 0 #a86f94}
+.pad button:nth-child(1){grid-column:2;grid-row:1}.pad button:nth-child(2){grid-column:1;grid-row:2}.pad button:nth-child(3){grid-column:2;grid-row:2}.pad button:nth-child(4){grid-column:3;grid-row:2}.pad button:nth-child(5){grid-column:2;grid-row:3}
+#talk{padding:0 18px;height:42px;font-size:14px;background:#d8c9ff;box-shadow:0 3px 0 #8772b9}
+.note{text-align:center;color:#d7c8ed;font-size:11px;margin:10px 0 0}
+@media(min-width:600px){.controls{justify-content:center;gap:90px}}
+</style>
+</head>
+<body>
+<main>
+<h1>El mundo de Nashli</h1><p class="sub">Una pequeña aventura hecha con cariño ♡</p>
+<div class="frame">
+<canvas id="game" width="480" height="360" aria-label="Juego El mundo de Nashli"></canvas>
+<div class="hud"><span id="area">Jardín de los recuerdos</span><span id="stars">Estrellas: 0 / 3</span></div>
+</div>
+<div class="panel"><div id="message">¡Hola, Nashli! Muévete por el jardín y encuentra las tres estrellitas. ✨</div></div>
+<div class="controls">
+<div class="pad">
+<button data-dir="up">▲</button><button data-dir="left">◀</button><button data-dir="down">▼</button><button data-dir="right">▶</button>
+</div>
+<button id="talk">Hablar / leer ✦</button>
+</div>
+<p class="note">También puedes moverte con las flechas del teclado o WASD. Acércate a las estrellas y pulsa Hablar.</p>
+</main>
+<script>
+const c=document.getElementById('game'),ctx=c.getContext('2d');
+const msg=document.getElementById('message'),starLabel=document.getElementById('stars'),area=document.getElementById('area');
+const tile=30, mapW=16,mapH=12;
+let player={x:7,y:8},collected=0,finished=false,dialogIndex=0;
+const stars=[{x:3,y:3,got:false},{x:12,y:4,got:false},{x:8,y:1,got:false}];
+const flowers=[[1,2],[5,2],[10,2],[14,2],[2,6],[5,7],[11,7],[14,8],[4,10],[12,10],[7,5],[9,9]];
+const trees=[[1,1],[2,1],[13,1],[14,1],[0,5],[15,5],[0,9],[15,10],[3,0],[12,0]];
+const walls=new Set(trees.map(p=>p.join(',')));
+function rect(x,y,w,h,color){ctx.fillStyle=color;ctx.fillRect(x,y,w,h)}
+function draw(){
+ rect(0,0,480,360,'#9d91c8');
+ // dreamy checkerboard grass
+ for(let y=0;y<12;y++)for(let x=0;x<16;x++){rect(x*30,y*30,30,30,(x+y)%2?'#a9b9a0':'#b5c5a7')}
+ // path
+ for(let x=5;x<11;x++)for(let y=5;y<10;y++)if((x+y)%3!==0)rect(x*30,y*30,30,30,'#d9c8b5');
+ // distant pond
+ rect(195,42,90,42,'#91c5d1');rect(201,48,78,30,'#b1dce0');
+ // trees
+ for(const [x,y] of trees){rect(x*30+7,y*30+13,16,16,'#795b72');rect(x*30+2,y*30+1,26,18,'#6e927d');rect(x*30+7,y*30+5,16,9,'#91b79a')}
+ // flowers
+ for(const [x,y] of flowers){rect(x*30+13,y*30+13,4,9,'#62866b');rect(x*30+9,y*30+8,5,5,'#f6c6dd');rect(x*30+16,y*30+8,5,5,'#f6c6dd');rect(x*30+12,y*30+5,5,5,'#f6c6dd');rect(x*30+13,y*30+9,4,4,'#ffe7a5')}
+ // stars
+ for(const s of stars)if(!s.got){ctx.fillStyle='#fff2a8';ctx.font='bold 23px serif';ctx.fillText('✦',s.x*30+5,s.y*30+23);ctx.fillStyle='rgba(255,242,168,.22)';ctx.fillRect(s.x*30,s.y*30,30,30)}
+ // player shadow and sprite
+ rect(player.x*30+8,player.y*30+23,15,4,'#7d7890');
+ rect(player.x*30+8,player.y*30+9,14,15,'#f1b7ce');rect(player.x*30+9,player.y*30+4,12,10,'#503d5e');
+ rect(player.x*30+11,player.y*30+9,3,3,'#fff');rect(player.x*30+17,player.y*30+9,3,3,'#fff');
+ rect(player.x*30+12,player.y*30+10,2,2,'#302744');rect(player.x*30+18,player.y*30+10,2,2,'#302744');
+ // sign
+ rect(222,285,36,24,'#a87964');rect(225,276,30,15,'#f4dfb9');ctx.fillStyle='#59445e';ctx.font='9px sans-serif';ctx.fillText('NASHLI',227,286);
+}
+function say(t){msg.textContent=t}
+function move(dx,dy){if(finished)return;let nx=player.x+dx,ny=player.y+dy;if(nx<0||ny<0||nx>=mapW||ny>=mapH||walls.has(nx+','+ny))return;player.x=nx;player.y=ny;checkStar();draw()}
+function checkStar(){for(const s of stars){if(!s.got&&s.x===player.x&&s.y===player.y){s.got=true;collected++;starLabel.textContent=`Estrellas: ${collected} / 3`;say(['Encontraste una estrella. Guarda un recuerdo bonito aquí. ✨','¡Otra estrellita! Cada una guarda un pedacito de este mundo. ♡','¡La última estrella! Ya puedes visitar el letrero del centro.'][collected-1]);if(collected===3)say('¡Reuniste las tres estrellas! Ve al letrero del centro y pulsa Hablar para descubrir tu sorpresa. 🌷')}}}
+function interact(){
+ if(finished){say('Gracias por jugar, Nashli. Este pequeño mundo fue creado especialmente para ti. ♡');return}
+ if(collected===3&&player.x>=6&&player.x<=9&&player.y>=9){finished=true;area.textContent='Un regalo para ti';say('Nashli, hice este pequeño mundo pensando en ti. Puede que sea pequeñito, pero cada detalle está aquí porque quería regalarte algo hecho por mí. Gracias por llenar mis días de momentos bonitos. Te quiero muchísimo. ♡');return}
+ let near=stars.some(s=>!s.got&&Math.abs(s.x-player.x)+Math.abs(s.y-player.y)<=1);
+ if(near){say('Acércate un poquito más a la estrellita para recogerla. ✨');return}
+ if(player.y>=8&&player.x>=6&&player.x<=9)say(collected===3?'El letrero parece brillar. Pulsa Hablar otra vez para leer tu sorpresa.':'Hay algo escrito en el letrero: «Tres estrellas esperan a quien explore con curiosidad».');
+ else say('El jardín está tranquilo. Sigue explorando; quizá encuentres algo especial entre las flores. 🌼');
+}
+const dirs={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]};
+document.querySelectorAll('[data-dir]').forEach(b=>{const d=dirs[b.dataset.dir];b.addEventListener('pointerdown',e=>{e.preventDefault();move(...d)})});
+document.getElementById('talk').addEventListener('click',interact);
+window.addEventListener('keydown',e=>{let k=e.key.toLowerCase();let d=({arrowup:dirs.up,w:dirs.up,arrowdown:dirs.down,s:dirs.down,arrowleft:dirs.left,a:dirs.left,arrowright:dirs.right,d:dirs.right})[k];if(d){e.preventDefault();move(...d)}if(k===' '||k==='enter')interact()});
+draw();
+</script>
+</body></html>
